@@ -1,0 +1,52 @@
+name: Build GlassOS Windows 7 EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip SanketGlassOS.zip if present
+        shell: pwsh
+        run: |
+          if (Test-Path "SanketGlassOS.zip") {
+            Expand-Archive -Path "SanketGlassOS.zip" -DestinationPath "." -Force
+          }
+          if (-not (Test-Path "GlassOS.cs")) {
+            Write-Error "GlassOS.cs not found in repository root!"
+            exit 1
+          }
+
+      - name: Compile GlassOS.exe (.NET Framework 4.0 x64 WPF)
+        shell: cmd
+        run: |
+          set FW=C:\Windows\Microsoft.NET\Framework64\v4.0.30319
+          mkdir dist 2>nul
+          "%FW%\csc.exe" ^
+            /nologo ^
+            /target:winexe ^
+            /platform:x64 ^
+            /optimize+ ^
+            /out:dist\GlassOS.exe ^
+            /r:"%FW%\WPF\PresentationFramework.dll" ^
+            /r:"%FW%\WPF\PresentationCore.dll" ^
+            /r:"%FW%\WPF\WindowsBase.dll" ^
+            /r:"%FW%\System.Xaml.dll" ^
+            /r:"%FW%\System.dll" ^
+            /r:"%FW%\System.Core.dll" ^
+            /r:"%FW%\System.Windows.Forms.dll" ^
+            /r:"%FW%\System.Drawing.dll" ^
+            GlassOS.cs
+
+      - name: Upload GlassOS.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SanketGlassOS-Windows7-x64
+          path: dist/GlassOS.exe
+          if-no-files-found: error
